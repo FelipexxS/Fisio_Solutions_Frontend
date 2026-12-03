@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -582,16 +583,14 @@ private fun ExerciseListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(150.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFFC8E6C9).copy(alpha = 0.85f)),
+                .clip(RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(id = exercise.imageResId),
+                painter = painterResource(id = exercise.getImageResId(isVertical = false)),
                 contentDescription = exercise.title,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(12.dp)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
             )
         }
 

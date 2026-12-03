@@ -31,7 +31,7 @@ object AppState {
             numericId = 1,
             title = "Cat-Cow (Gato e Vaca)",
             category = "Coluna",
-            imageResId = R.drawable.exercise_ilustration_1,
+            imagemIlustracaoUrl = "coluna_placeholder",
             isSaved = true,
             tutorialTitle = "MOBILIDADE E ALÍVIO ESPINHAL",
             instructions = "Apoie os joelhos e mãos no chão em quatro apoios. Ao inspirar, afunde a coluna suavemente em direção ao chão e eleve a cabeça (posição da vaca). Ao expirar, curve a coluna para cima em direção ao teto, recolhendo o pescoço (posição do gato). Repita suavemente de 10 a 12 vezes."
@@ -41,7 +41,7 @@ object AppState {
             numericId = 2,
             title = "Ponte Pélvica (Glute Bridge)",
             category = "Coluna",
-            imageResId = R.drawable.exercise_ilustration_2,
+            imagemIlustracaoUrl = "coluna_placeholder",
             isSaved = true,
             tutorialTitle = "FORTALECIMENTO LOMBAR E GLÚTEOS",
             instructions = "Deite-se de costas com os joelhos dobrados e pés firmes no chão. Contraia o abdômen e eleve o quadril até formar uma linha reta dos ombros aos joelhos. Mantenha a posição por 3 a 5 segundos e retorne devagar. Faça 3 séries de 10 repetições."
@@ -51,7 +51,7 @@ object AppState {
             numericId = 3,
             title = "Abraço de Joelhos no Peito",
             category = "Coluna",
-            imageResId = R.drawable.exercise_ilustration_3,
+            imagemIlustracaoUrl = "coluna_placeholder",
             isSaved = true,
             tutorialTitle = "DESCOMPRESSÃO E ALÍVIO LOMBAR",
             instructions = "Deite-se de costas em uma superfície confortável. Dobre os dois joelhos e traga-os em direção ao peito, abraçando as pernas com as mãos. Mantenha a lombar bem apoiada e faça respirações profundas por 30 segundos."
@@ -61,7 +61,7 @@ object AppState {
             numericId = 4,
             title = "Exercício do Super-Homem",
             category = "Coluna",
-            imageResId = R.drawable.exercise_ilustration_4,
+            imagemIlustracaoUrl = "coluna_placeholder",
             isSaved = false,
             tutorialTitle = "FORTALECIMENTO DA MUSCULATURA DORSAL",
             instructions = "Deite-se de barriga para baixo com os braços estendidos à frente. Eleve o peito, os braços e as pernas a poucos centímetros do chão, mantendo o pescoço neutro. Mantenha por 3 segundos e retorne. Faça 3 séries de 8 repetições."
@@ -71,7 +71,7 @@ object AppState {
             numericId = 5,
             title = "Rotação de Tronco Deitado",
             category = "Coluna",
-            imageResId = R.drawable.exercise_ilustration_5,
+            imagemIlustracaoUrl = "coluna_placeholder",
             isSaved = false,
             tutorialTitle = "MOBILIDADE TORÁCICA E LOMBAR",
             instructions = "Deite-se de costas com os braços abertos em T. Dobre os joelhos e deixe-os cair suavemente para o lado direito, enquanto olha para o lado esquerdo. Mantenha por 20 a 30 segundos e inverta o lado."
@@ -83,7 +83,7 @@ object AppState {
             numericId = 6,
             title = "Inclinação Lateral do Pescoço",
             category = "Pescoço",
-            imageResId = R.drawable.exercise_ilustration_1,
+            imagemIlustracaoUrl = "pescoco_placeholder",
             isSaved = true,
             tutorialTitle = "ALONGAMENTO DO TRAPÉZIO SUPERIOR",
             instructions = "Sentado ereto, incline a cabeça trazendo a orelha direita em direção ao ombro direito. Use a mão direita para aplicar uma leve e suave pressão sobre a cabeça. Mantenha por 25 segundos e repita no lado esquerdo."
@@ -93,7 +93,7 @@ object AppState {
             numericId = 7,
             title = "Retração Cervical (Queixo Duplo)",
             category = "Pescoço",
-            imageResId = R.drawable.exercise_ilustration_2,
+            imagemIlustracaoUrl = "pescoco_placeholder",
             isSaved = true,
             tutorialTitle = "CORREÇÃO DE POSTURA CERVICAL",
             instructions = "Sentado com as costas retas, deslize a cabeça horizontalmente para trás (como se quisesse fazer um queixo duplo), mantendo o olhar para a frente. Segure por 3 segundos e relaxe. Realize 10 repetições."
@@ -103,7 +103,7 @@ object AppState {
             numericId = 8,
             title = "Rotação Cervical Suave",
             category = "Pescoço",
-            imageResId = R.drawable.exercise_ilustration_3,
+            imagemIlustracaoUrl = "pescoco_placeholder",
             isSaved = false,
             tutorialTitle = "MOBILIDADE DAS VERTEBRAS CERVICAIS",
             instructions = "Mantenha os ombros relaxados e gire a cabeça devagar olhando por cima do ombro direito até sentir um alongamento leve. Mantenha por 15 segundos e gire para o esquerdo. Repita 3 vezes de cada lado."
@@ -113,7 +113,7 @@ object AppState {
             numericId = 9,
             title = "Alongamento Flexor Anterior",
             category = "Pescoço",
-            imageResId = R.drawable.exercise_ilustration_4,
+            imagemIlustracaoUrl = "pescoco_placeholder",
             isSaved = false,
             tutorialTitle = "ALÍVIO DE TENSÃO ANTERIOR",
             instructions = "Sentado com a postura ereta, incline suavemente a cabeça para trás, elevando o queixo em direção ao teto. Abra e feche a boca devagar para intensificar o alongamento na parte frontal do pescoço. Mantenha por 20 segundos."
@@ -125,7 +125,7 @@ object AppState {
             numericId = 10,
             title = "Alongamento de Flexores do Punho",
             category = "Braços",
-            imageResId = R.drawable.exercise_ilustration_4,
+            imagemIlustracaoUrl = "bracos_placeholder",
             isSaved = true,
             tutorialTitle = "PREVENÇÃO DE LER/DORT NO PUNHO",
             instructions = "Estenda o braço direito à frente com a palma voltada para cima. Com a mão esquerda, puxe os dedos para baixo e para trás em direção ao corpo, mantendo o cotovelo esticado. Mantenha por 25 segundos de cada lado."
@@ -135,7 +135,7 @@ object AppState {
             numericId = 11,
             title = "Alongamento de Tríceps sobre a Cabeça",
             category = "Braços",
-            imageResId = R.drawable.exercise_ilustration_3,
+            imagemIlustracaoUrl = "bracos_placeholder",
             isSaved = true,
             tutorialTitle = "ALONGAMENTO DE TRÍCEPS E OMBROS",
             instructions = "Eleve o braço direito, dobre o cotovelo e leve a mão atrás das costas. Com a mão esquerda, segure o cotovelo direito e puxe-o suavemente para trás. Mantenha a posição por 20 segundos em cada braço."
@@ -145,7 +145,7 @@ object AppState {
             numericId = 12,
             title = "Alongamento Cruzado de Ombro",
             category = "Braços",
-            imageResId = R.drawable.exercise_ilustration_1,
+            imagemIlustracaoUrl = "bracos_placeholder",
             isSaved = false,
             tutorialTitle = "ALÍVIO DE TENSÃO NOS OMBROS",
             instructions = "Traga o braço direito estendido horizontalmente sobre o peito. Com o braço esquerdo, pressione-o suavemente contra o corpo até sentir o alongamento no ombro e tríceps. Mantenha por 20 segundos de cada lado."
@@ -155,7 +155,7 @@ object AppState {
             numericId = 13,
             title = "Rotação de Punhos e Antebraço",
             category = "Braços",
-            imageResId = R.drawable.exercise_ilustration_2,
+            imagemIlustracaoUrl = "bracos_placeholder",
             isSaved = false,
             tutorialTitle = "MOBILIDADE ARTICULAR PARA DIGITADORES",
             instructions = "Feche as mãos levemente em punho e faça movimentos circulares lentos 10 vezes no sentido horário e 10 vezes no sentido anti-horário. Abra e feche a palma das mãos energicamente 15 vezes."
@@ -167,7 +167,7 @@ object AppState {
             numericId = 14,
             title = "Alongamento de Isquiotibiais",
             category = "Pernas",
-            imageResId = R.drawable.exercise_ilustration_5,
+            imagemIlustracaoUrl = "pernas_placeholder",
             isSaved = true,
             tutorialTitle = "ALONGAMENTO DA CADEIA POSTERIOR",
             instructions = "Sentado na ponta de uma cadeira, estenda uma perna à frente apoiando o calcanhar no chão. Mantenha a coluna ereta e incline o tronco suavemente para a frente a partir do quadril. Mantenha por 30 segundos em cada perna."
@@ -177,7 +177,7 @@ object AppState {
             numericId = 15,
             title = "Alongamento de Panturrilha na Parede",
             category = "Pernas",
-            imageResId = R.drawable.exercise_ilustration_1,
+            imagemIlustracaoUrl = "pernas_placeholder",
             isSaved = true,
             tutorialTitle = "ALONGAMENTO DE PANTURRILHA",
             instructions = "Apoie as mãos em uma parede e dê um passo para trás com a perna direita, mantendo o calcanhar no chão e o joelho esticado. Dobre o joelho esquerdo para a frente até sentir a panturrilha direita. Mantenha 30 segundos de cada lado."
@@ -187,7 +187,7 @@ object AppState {
             numericId = 16,
             title = "Alongamento de Quadríceps em Pé",
             category = "Pernas",
-            imageResId = R.drawable.exercise_ilustration_2,
+            imagemIlustracaoUrl = "pernas_placeholder",
             isSaved = false,
             tutorialTitle = "ALONGAMENTO DA PARTE ANTERIOR DA COXA",
             instructions = "Em pé, apoie uma mão na parede para equilíbrio. Dobre o joelho direito trazendo o calcanhar ao glúteo e segure o tornozelo com a mão direita. Mantenha os joelhos alinhados e o corpo ereto por 25 segundos. Inverta o lado."
@@ -197,7 +197,7 @@ object AppState {
             numericId = 17,
             title = "Elevação de Calcanhares",
             category = "Pernas",
-            imageResId = R.drawable.exercise_ilustration_3,
+            imagemIlustracaoUrl = "pernas_placeholder",
             isSaved = false,
             tutorialTitle = "FORTALECIMENTO E CIRCULAÇÃO DAS PERNAS",
             instructions = "Em pé com os pés afastados na largura do quadril, eleve-se sobre a ponta dos pés contraindo a panturrilha no topo. Desça suavemente até encostar o calcanhar no chão. Realize 3 séries de 12 repetições."

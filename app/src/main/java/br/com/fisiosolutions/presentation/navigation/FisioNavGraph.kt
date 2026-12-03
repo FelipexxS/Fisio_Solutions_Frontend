@@ -141,7 +141,7 @@ fun FisioNavGraph(
             val categoryName = exercise?.category ?: AppState.currentSelectedCategory
             val exerciseTitle = exercise?.title ?: "Alongamento da coluna"
             val tutorialTitle = exercise?.tutorialTitle ?: "ALONGAMENTO DE QUADRIL E LOMBAR"
-            val imageResId = exercise?.imageResId ?: R.drawable.exercise_ilustration_1
+            val imageResId = exercise?.getImageResId(isVertical = false) ?: R.drawable.coluna_placeholder_horizontal
             val instructions = exercise?.instructions ?: "Para alongar a lombar, deitar de barriga para cima e dobrar os joelhos mantendo os pés no chão, ou deixando uma perna esticada. Com a ajuda das mãos, trazer um joelho em direção ao peito, mantendo essa posição por cerca de 15 segundos. Fazer o mesmo com a outra perna, repetindo o movimento por 2 vezes em cada perna.\n\nLembre-se de fazer os movimentos de forma controlada, respeitando seus limites e evitando dor intensa, e se a dor persistir, consulte um médico."
 
             // Sync global currentSelectedCategory to the exercise's category

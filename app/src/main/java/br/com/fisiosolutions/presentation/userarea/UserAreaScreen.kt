@@ -450,11 +450,13 @@ private fun SavedExerciseCard(
 
                 // Exercise Illustration Image (contentDescription = null para evitar leitura duplicada)
                 Image(
-                    painter = painterResource(id = exercise.imageResId),
+                    painter = painterResource(id = exercise.getImageResId(isVertical = true)),
                     contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(100.dp)
+                        .height(110.dp)
+                        .clip(RoundedCornerShape(8.dp))
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))

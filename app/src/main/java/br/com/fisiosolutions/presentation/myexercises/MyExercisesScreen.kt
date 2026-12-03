@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -484,21 +485,19 @@ private fun SavedExerciseItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Left Box: Exercise Vector Illustration Image in Green Background
+            // Left Box: Exercise Illustration Image Container
             Box(
                 modifier = Modifier
                     .weight(0.58f)
                     .height(130.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFFC8E6C9).copy(alpha = 0.85f)),
+                    .clip(RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(id = exercise.imageResId),
+                    painter = painterResource(id = exercise.getImageResId(isVertical = false)),
                     contentDescription = null, // null para evitar leitura duplicada do título
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(10.dp)
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 

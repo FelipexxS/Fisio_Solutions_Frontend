@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -66,7 +67,7 @@ fun ExerciseDetailScreen(
     exerciseTitle: String = "Alongamento da coluna",
     categoryName: String = "Coluna",
     tutorialTitle: String = "ALONGAMENTO DE QUADRIL E LOMBAR",
-    imageResId: Int = R.drawable.exercise_ilustration_1,
+    imageResId: Int = R.drawable.coluna_placeholder_horizontal,
     instructions: String = "Para alongar a lombar, deitar de barriga para cima e dobrar os joelhos mantendo os pés no chão, ou deixando uma perna esticada. Com a ajuda das mãos, trazer um joelho em direção ao peito, mantendo essa posição por cerca de 15 segundos. Fazer o mesmo com a outra perna, repetindo o movimento por 2 vezes em cada perna.\n\nLembre-se de fazer os movimentos de forma controlada, respeitando seus limites e evitando dor intensa, e se a dor persistir, consulte um médico.",
     userName: String = AppState.currentUser?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
     userProfession: String = AppState.currentUser?.profession?.ifBlank { "Paciente" } ?: "Paciente",
@@ -211,9 +212,11 @@ fun ExerciseDetailScreen(
                         Image(
                             painter = painterResource(id = imageResId),
                             contentDescription = "Ilustração técnica demonstrando a postura do exercício $exerciseTitle",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(180.dp)
+                                .clip(RoundedCornerShape(12.dp))
                         )
                     }
                 }
