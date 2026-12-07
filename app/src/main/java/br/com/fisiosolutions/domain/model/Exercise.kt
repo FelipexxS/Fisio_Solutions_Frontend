@@ -9,6 +9,7 @@ data class Exercise(
     val category: String,
     val imageResId: Int = R.drawable.coluna_placeholder_horizontal,
     val imagemIlustracaoUrl: String? = null,
+    val videoUrl: String? = null,
     val isSaved: Boolean = false,
     val isCompletedToday: Boolean = false,
     val tutorialTitle: String = "ALONGAMENTO DE QUADRIL E LOMBAR",
