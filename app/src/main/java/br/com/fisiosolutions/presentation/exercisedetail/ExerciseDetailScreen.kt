@@ -23,8 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -71,10 +74,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import br.com.fisiosolutions.R
 import br.com.fisiosolutions.data.AppState
+import br.com.fisiosolutions.data.repository.ExerciseRepository
 import br.com.fisiosolutions.presentation.components.BreadcrumbItem
+import br.com.fisiosolutions.presentation.components.ExerciseFormDialog
 import br.com.fisiosolutions.presentation.components.ExpandableHeader
 import br.com.fisiosolutions.presentation.components.FisioBreadcrumb
 import br.com.fisiosolutions.presentation.components.FisioHomeButton
+import br.com.fisiosolutions.presentation.components.SelectPlaylistDialog
 import br.com.fisiosolutions.presentation.theme.AccentGreen
 import br.com.fisiosolutions.presentation.theme.FisioSolutionsTheme
 import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.YouTubePlayer
@@ -83,7 +89,6 @@ import com.pierfrancescosoffritti.androidyoutubeplayer.core.player.views.YouTube
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-// Ícone do Temporizador customizado para garantir compilação nativa
 private val TimerIcon: ImageVector
     get() = ImageVector.Builder(
         name = "Timer",
@@ -122,7 +127,6 @@ private val TimerIcon: ImageVector
         }
     }.build()
 
-// Ícone de Pausa customizado
 private val PauseIcon: ImageVector
     get() = ImageVector.Builder(
         name = "Pause",
@@ -147,9 +151,6 @@ private val PauseIcon: ImageVector
         }
     }.build()
 
-/**
- * Função utilitária para extrair o ID de 11 caracteres do YouTube a partir de diversos formatos de URL.
- */
 fun extractYouTubeVideoId(url: String?): String? {
     if (url.isNullOrBlank()) return null
     val cleanUrl = url.trim()
@@ -171,12 +172,13 @@ fun ExerciseDetailScreen(
     categoryName: String = "Coluna",
     tutorialTitle: String = "ALONGAMENTO DE QUADRIL E LOMBAR",
     imageResId: Int = R.drawable.coluna_placeholder_horizontal,
-    instructions: String = "Para alongar a lombar, deitar de barriga para cima e dobrar os joelhos mantendo os pés no chão, ou deixando uma perna esticada. Com a ajuda das mãos, trazer um joelho em direção ao peito, mantendo essa posição por cerca de 15 segundos. Fazer o mesmo com a outra perna, repetindo o movimento por 2 vezes em cada perna.\n\nLembre-se de fazer os movimentos de forma controlada, respeitando seus limites e evitando dor intensa, e se a dor persistir, consulte um médico.",
+    instructions: String = "Para alongar a lombar, deitar de barriga para cima e dobrar os joelhos mantendo os pés no chão.",
     videoUrl: String? = "https://www.youtube.com/watch?v=kqnua4rHVVA",
     duracaoSegundos: Int = 30,
     repeticaoSugerida: String = "10 a 12 repetições",
     userName: String = AppState.currentUser?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
     userProfession: String = AppState.currentUser?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+    isAdmin: Boolean = AppState.currentUser?.isAdmin == true,
     isDarkTheme: Boolean = false,
     initialIsSaved: Boolean = false,
     initialIsCompleted: Boolean = false,
@@ -188,13 +190,32 @@ fun ExerciseDetailScreen(
     onSwitchUser: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var isSaved by remember { mutableStateOf(initialIsSaved) }
-    var isCompletedToday by remember { mutableStateOf(initialIsCompleted) }
+    val context = LocalContext.current
+    val exerciseRepository = remember { ExerciseRepository.getInstance(context) }
+
+    val liveExercise = AppState.getExerciseById(exerciseId)
+    val currentTitle = liveExercise?.title ?: exerciseTitle
+    val currentCategory = liveExercise?.category ?: categoryName
+    val currentTutorialTitle = liveExercise?.tutorialTitle ?: tutorialTitle
+    val currentInstructions = liveExercise?.instructions ?: instructions
+    val currentVideoUrl = if (liveExercise != null) liveExercise.videoUrl else videoUrl
+    val currentDuracao = liveExercise?.duracaoSegundos ?: duracaoSegundos
+    val currentRepeticao = liveExercise?.repeticaoSugerida ?: repeticaoSugerida
+    val currentImageRes = liveExercise?.getImageResId(isVertical = false) ?: imageResId
+
+    val isCompletedToday = liveExercise?.isCompletedToday ?: initialIsCompleted
+    val savedPlaylistsCount = if (liveExercise != null) {
+        AppState.getPlaylistsContainingExercise(liveExercise.numericId).size
+    } else if (initialIsSaved) 1 else 0
+
+    var showPlaylistDialog by remember { mutableStateOf(false) }
+    var showEditExerciseDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
     val scrollState = rememberScrollState()
 
-    val youtubeVideoId = remember(videoUrl) { extractYouTubeVideoId(videoUrl) }
+    val youtubeVideoId = remember(currentVideoUrl) { extractYouTubeVideoId(currentVideoUrl) }
 
     Box(
         modifier = modifier
@@ -204,12 +225,12 @@ fun ExerciseDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = 72.dp) // Espaço para a barra flutuante inferior
+                .padding(bottom = 72.dp)
         ) {
-            // Expandable Header Component
             ExpandableHeader(
                 userName = userName,
                 userProfession = userProfession,
+                isAdmin = isAdmin,
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateToMyList = onNavigateToMyList,
@@ -223,7 +244,6 @@ fun ExerciseDetailScreen(
                     .verticalScroll(scrollState)
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
-                // Linha de Navegação Superior: Botão Home & Breadcrumb Interativo
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -232,14 +252,14 @@ fun ExerciseDetailScreen(
 
                     Spacer(modifier = Modifier.width(16.dp))
 
-                    val breadcrumbItems = remember(categoryName, exerciseTitle, onNavigateToExerciseList) {
+                    val breadcrumbItems = remember(currentCategory, currentTitle, onNavigateToExerciseList) {
                         listOf(
                             BreadcrumbItem(
-                                title = categoryName,
+                                title = currentCategory,
                                 onClick = onNavigateToExerciseList
                             ),
                             BreadcrumbItem(
-                                title = exerciseTitle,
+                                title = currentTitle,
                                 onClick = null
                             )
                         )
@@ -253,44 +273,50 @@ fun ExerciseDetailScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Checkbox de Conclusão Diária com Semântica de Estado e Alvo Mínimo de 48dp
-                val completionDescription = if (isCompletedToday) "Exercício marcado como concluído hoje" else "Exercício não marcado como concluído hoje"
+                if (!isAdmin) {
+                    val completionDescription = if (isCompletedToday) {
+                        "Exercício marcado como concluído hoje"
+                    } else {
+                        "Exercício não marcado como concluído hoje"
+                    }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Checkbox) {
-                            isCompletedToday = !isCompletedToday
-                        }
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = completionDescription
-                            stateDescription = if (isCompletedToday) "Concluído hoje" else "Não concluído"
-                        }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Checkbox(
-                        checked = isCompletedToday,
-                        onCheckedChange = null,
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = MaterialTheme.colorScheme.primary,
-                            uncheckedColor = MaterialTheme.colorScheme.onBackground
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Checkbox) {
+                                if (liveExercise != null) {
+                                    exerciseRepository.toggleCompletedToday(liveExercise.id)
+                                }
+                            }
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = completionDescription
+                                stateDescription = if (isCompletedToday) "Concluído hoje" else "Não concluído"
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Checkbox(
+                            checked = isCompletedToday,
+                            onCheckedChange = null,
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = MaterialTheme.colorScheme.primary,
+                                uncheckedColor = MaterialTheme.colorScheme.onBackground
+                            )
                         )
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Exercício Concluído Hoje",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Exercício Concluído Hoje",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Card de Demonstração (Player do YouTube NATIVO ou Ilustração Estática)
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -306,7 +332,7 @@ fun ExerciseDetailScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = tutorialTitle,
+                            text = currentTutorialTitle,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
@@ -318,17 +344,15 @@ fun ExerciseDetailScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         if (!youtubeVideoId.isNullOrBlank()) {
-                            // Player de Vídeo Nativo Acessível da Biblioteca android-youtube-player
                             YouTubePlayerView(
                                 videoId = youtubeVideoId,
-                                title = exerciseTitle,
+                                title = currentTitle,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else {
-                            // Fallback para Ilustração Técnica
                             Image(
-                                painter = painterResource(id = imageResId),
-                                contentDescription = "Ilustração técnica demonstrando a postura do exercício $exerciseTitle",
+                                painter = painterResource(id = currentImageRes),
+                                contentDescription = "Ilustração técnica demonstrando a postura do exercício $currentTitle",
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -341,15 +365,13 @@ fun ExerciseDetailScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Componente Acessível de Temporizador / Cronômetro de Execução
                 ExerciseTimerCard(
-                    duracaoSegundos = duracaoSegundos,
-                    repeticaoSugerida = repeticaoSugerida
+                    duracaoSegundos = currentDuracao,
+                    repeticaoSugerida = currentRepeticao
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Card de Instruções e Orientações ("Como Fazer?")
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -378,7 +400,7 @@ fun ExerciseDetailScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         Text(
-                            text = instructions,
+                            text = currentInstructions,
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 lineHeight = 22.sp,
                                 fontSize = 14.sp
@@ -393,7 +415,7 @@ fun ExerciseDetailScreen(
             }
         }
 
-        // Bottom Sticky Layer com Área de Toque 48dp e Feedback Tátil/Semântico
+        // Barra Inferior Flutuante (Admin: Editar / Excluir | Cliente: Salvar em Playlist)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -403,19 +425,58 @@ fun ExerciseDetailScreen(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (isSaved) {
+            if (isAdmin) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Button(
+                        onClick = { showEditExerciseDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .semantics {
+                                contentDescription = "Editar exercício $currentTitle. Botão."
+                            }
+                    ) {
+                        Icon(imageVector = Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Editar", fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = { showDeleteConfirmDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFE53935),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .semantics {
+                                contentDescription = "Excluir exercício $currentTitle. Botão."
+                            }
+                    ) {
+                        Icon(imageVector = Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Excluir", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else if (savedPlaylistsCount > 0) {
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        isSaved = false
+                        showPlaylistDialog = true
                     },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                         .semantics {
-                            contentDescription = "Remover $exerciseTitle da minha lista"
-                            stateDescription = "Salvo na minha lista"
+                            contentDescription = "Gerenciar playlists de $currentTitle. Atualmente salvo em $savedPlaylistsCount playlists."
+                            stateDescription = "Salvo em playlist"
                         },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFC8E6C9),
@@ -424,7 +485,7 @@ fun ExerciseDetailScreen(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "Salvo na minha lista",
+                            text = "Salvo em $savedPlaylistsCount playlist(s) • Gerenciar",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -440,14 +501,14 @@ fun ExerciseDetailScreen(
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        isSaved = true
+                        showPlaylistDialog = true
                     },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
                         .semantics {
-                            contentDescription = "Adicionar $exerciseTitle à minha lista"
+                            contentDescription = "Escolher playlist para salvar $currentTitle"
                             stateDescription = "Não salvo"
                         },
                     colors = ButtonDefaults.buttonColors(
@@ -456,20 +517,102 @@ fun ExerciseDetailScreen(
                     )
                 ) {
                     Text(
-                        text = "Adicionar a Lista",
+                        text = "Salvar em Playlist",
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
             }
         }
+
+        if (showPlaylistDialog && liveExercise != null && !isAdmin) {
+            SelectPlaylistDialog(
+                exercise = liveExercise,
+                playlists = AppState.userPlaylists,
+                onDismiss = { showPlaylistDialog = false },
+                onSelectPlaylist = { playlistId ->
+                    exerciseRepository.addExerciseToPlaylist(playlistId, liveExercise.id)
+                    showPlaylistDialog = false
+                },
+                onRemoveFromPlaylist = { playlistId ->
+                    exerciseRepository.removeExerciseFromPlaylist(playlistId, liveExercise.id)
+                },
+                onCreatePlaylistAndSave = { playlistName ->
+                    exerciseRepository.createPlaylist(
+                        name = playlistName,
+                        initialExerciseId = liveExercise.id
+                    ) {
+                        showPlaylistDialog = false
+                    }
+                }
+            )
+        }
+
+        if (showEditExerciseDialog && liveExercise != null && isAdmin) {
+            ExerciseFormDialog(
+                initialExercise = liveExercise,
+                defaultCategory = liveExercise.category,
+                onDismiss = { showEditExerciseDialog = false },
+                onConfirm = { title, category, objetivo, updatedInstructions, updatedVideoUrl, repeticao, duracao ->
+                    exerciseRepository.updateExercise(
+                        numericId = liveExercise.numericId,
+                        title = title,
+                        category = category,
+                        objetivo = objetivo,
+                        instructions = updatedInstructions,
+                        videoUrl = updatedVideoUrl,
+                        repeticaoSugerida = repeticao,
+                        duracaoSegundos = duracao
+                    ) {
+                        showEditExerciseDialog = false
+                    }
+                }
+            )
+        }
+
+        if (showDeleteConfirmDialog && liveExercise != null && isAdmin) {
+            AlertDialog(
+                onDismissRequest = { showDeleteConfirmDialog = false },
+                title = {
+                    Text(
+                        text = "Excluir Exercício",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Text("Deseja realmente excluir o exercício \"${liveExercise.title}\" do catálogo?")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            exerciseRepository.deleteExercise(liveExercise.numericId) {
+                                showDeleteConfirmDialog = false
+                                onNavigateToExerciseList()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFE53935),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Excluir", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { showDeleteConfirmDialog = false },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Cancelar")
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp)
+            )
+        }
     }
 }
 
-/**
- * Componente do Player de Vídeo Nativo do YouTube utilizando android-youtube-player.
- * Resolve os erros de origem/CORS e restrições de WebView (Erro 152-4), além de oferecer
- * botão direto para abrir o vídeo no aplicativo do YouTube.
- */
 @Composable
 fun YouTubePlayerView(
     videoId: String,
@@ -501,9 +644,7 @@ fun YouTubePlayerView(
                         })
                     }
                 },
-                update = { view ->
-                    // Atualização dinâmica caso o vídeo mude
-                },
+                update = { },
                 onRelease = { view ->
                     view.release()
                 },
@@ -513,7 +654,6 @@ fun YouTubePlayerView(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Botão de Fallback Acessível para abrir o vídeo diretamente no aplicativo do YouTube
         OutlinedButton(
             onClick = {
                 try {
@@ -548,9 +688,6 @@ fun YouTubePlayerView(
     }
 }
 
-/**
- * Card do Temporizador de Execução com controles acessíveis (Início, Pausa, Reinício) e anúncio falado para TalkBack.
- */
 @Composable
 fun ExerciseTimerCard(
     duracaoSegundos: Int,
@@ -564,7 +701,6 @@ fun ExerciseTimerCard(
     var isRunning by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
 
-    // Efeito de contagem regressiva a cada 1 segundo
     LaunchedEffect(isRunning, timeLeft) {
         if (isRunning && timeLeft > 0) {
             delay(1000L)
@@ -581,7 +717,6 @@ fun ExerciseTimerCard(
     val seconds = timeLeft % 60
     val formattedTime = String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds)
 
-    // Descrição acessível para TalkBack/Leitores de Tela
     val timerStatusDesc = when {
         isFinished -> "Temporizador finalizado! Exercício concluído."
         isRunning -> "Temporizador em execução. $timeLeft segundos restantes."
@@ -603,7 +738,6 @@ fun ExerciseTimerCard(
                 .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Cabeçalho do Cronômetro
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
@@ -627,7 +761,6 @@ fun ExerciseTimerCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // Sugestão de Repetições / Meta
             Text(
                 text = "Meta sugerida: $repeticaoSugerida ($totalSeconds seg)",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
@@ -636,7 +769,6 @@ fun ExerciseTimerCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Display do Tempo Restante com Semântica de Região Viva (LiveRegion) para TalkBack
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
@@ -668,7 +800,6 @@ fun ExerciseTimerCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Barra de Progresso Acessível
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
@@ -681,13 +812,11 @@ fun ExerciseTimerCard(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Botões de Controle (Iniciar / Pausar & Reiniciar) com área de toque mínima de 48dp
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Botão de Iniciar / Pausar
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -730,7 +859,6 @@ fun ExerciseTimerCard(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Botão de Reset
                 OutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

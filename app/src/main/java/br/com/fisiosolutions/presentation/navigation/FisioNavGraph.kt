@@ -1,7 +1,10 @@
 package br.com.fisiosolutions.presentation.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -10,6 +13,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import br.com.fisiosolutions.R
 import br.com.fisiosolutions.data.AppState
+import br.com.fisiosolutions.data.local.SessionManager
+import br.com.fisiosolutions.data.repository.ErgonomicsRepository
+import br.com.fisiosolutions.data.repository.ExerciseRepository
 import br.com.fisiosolutions.presentation.editaccount.EditAccountScreen
 import br.com.fisiosolutions.presentation.ergonomicsdetail.ErgonomicsDetailScreen
 import br.com.fisiosolutions.presentation.ergonomicslist.ErgonomicsListScreen
@@ -17,6 +23,7 @@ import br.com.fisiosolutions.presentation.exercisedetail.ExerciseDetailScreen
 import br.com.fisiosolutions.presentation.exerciselist.ExerciseListScreen
 import br.com.fisiosolutions.presentation.login.LoginScreen
 import br.com.fisiosolutions.presentation.myexercises.MyExercisesScreen
+import br.com.fisiosolutions.presentation.myexercises.PlaylistDetailScreen
 import br.com.fisiosolutions.presentation.register.RegisterScreen
 import br.com.fisiosolutions.presentation.userarea.UserAreaScreen
 
@@ -28,32 +35,31 @@ fun FisioNavGraph(
     navController: NavHostController = rememberNavController(),
     startDestination: String = "login"
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val sessionManager = androidx.compose.runtime.remember {
-        br.com.fisiosolutions.data.local.SessionManager.getInstance(context)
-    }
+    val context = LocalContext.current
+    val sessionManager = remember { SessionManager.getInstance(context) }
+    val exerciseRepository = remember { ExerciseRepository.getInstance(context) }
+    val ergonomicsRepository = remember { ErgonomicsRepository.getInstance(context) }
 
-    val exerciseRepository = androidx.compose.runtime.remember {
-        br.com.fisiosolutions.data.repository.ExerciseRepository.getInstance(context)
-    }
-
-    val ergonomicsRepository = androidx.compose.runtime.remember {
-        br.com.fisiosolutions.data.repository.ErgonomicsRepository.getInstance(context)
-    }
-
-    // Inicializa o usuário da sessão ativa caso já esteja autenticado e sincroniza listas salvas e dicas de ergonomia
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    LaunchedEffect(Unit) {
         if (AppState.currentUser == null && sessionManager.isLoggedIn()) {
             AppState.currentUser = sessionManager.getCurrentUser()
         }
-        exerciseRepository.syncSavedExercises()
+        exerciseRepository.syncCatalogAndPlaylists()
         ergonomicsRepository.syncTips()
     }
 
-    // Sempre que o usuário logado ou sua profissão mudar, verifica se há dica diária (24h) pendente para gerar
-    androidx.compose.runtime.LaunchedEffect(AppState.currentUser?.id, AppState.currentUser?.profession) {
+    LaunchedEffect(AppState.currentUser?.id, AppState.currentUser?.role) {
         if (AppState.currentUser != null) {
-            ergonomicsRepository.checkAndGenerateDailyTipIfNeeded(force = false)
+            exerciseRepository.syncCatalogAndPlaylists()
+            ergonomicsRepository.syncTips()
+        }
+    }
+
+    val handleLogout: () -> Unit = {
+        sessionManager.clearSession()
+        AppState.clearUserState()
+        navController.navigate("login") {
+            popUpTo(0) { inclusive = true }
         }
     }
 
@@ -87,20 +93,16 @@ fun FisioNavGraph(
             UserAreaScreen(
                 userName = user?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
                 userProfession = user?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+                isAdmin = user?.isAdmin == true,
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateToMyList = { navController.navigate("myList") },
+                onNavigateToPlaylistDetail = { playlistId -> navController.navigate("playlistDetail/$playlistId") },
                 onNavigateToEditAccount = { navController.navigate("editAccount") },
                 onNavigateToExerciseSearch = { navController.navigate("exerciseList") },
                 onNavigateToTutorial = { exerciseId: String -> navController.navigate("exerciseDetail/$exerciseId") },
                 onNavigateToErgonomicsList = { navController.navigate("ergonomics") },
-                onSwitchUser = {
-                    sessionManager.clearSession()
-                    AppState.currentUser = null
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                }
+                onSwitchUser = handleLogout
             )
         }
         composable("exerciseList") {
@@ -108,6 +110,7 @@ fun FisioNavGraph(
             ExerciseListScreen(
                 userName = user?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
                 userProfession = user?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+                isAdmin = user?.isAdmin == true,
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateToHome = {
@@ -124,11 +127,7 @@ fun FisioNavGraph(
                 },
                 onNavigateToMyList = { navController.navigate("myList") },
                 onNavigateToEditAccount = { navController.navigate("editAccount") },
-                onSwitchUser = {
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                }
+                onSwitchUser = handleLogout
             )
         }
         composable(
@@ -142,12 +141,11 @@ fun FisioNavGraph(
             val exerciseTitle = exercise?.title ?: "Alongamento da coluna"
             val tutorialTitle = exercise?.tutorialTitle ?: "ALONGAMENTO DE QUADRIL E LOMBAR"
             val imageResId = exercise?.getImageResId(isVertical = false) ?: R.drawable.coluna_placeholder_horizontal
-            val instructions = exercise?.instructions ?: "Para alongar a lombar, deitar de barriga para cima e dobrar os joelhos mantendo os pés no chão, ou deixando uma perna esticada. Com a ajuda das mãos, trazer um joelho em direção ao peito, mantendo essa posição por cerca de 15 segundos. Fazer o mesmo com a outra perna, repetindo o movimento por 2 vezes em cada perna.\n\nLembre-se de fazer os movimentos de forma controlada, respeitando seus limites e evitando dor intensa, e se a dor persistir, consulte um médico."
+            val instructions = exercise?.instructions ?: "Instruções do exercício..."
             val videoUrl = exercise?.videoUrl
             val duracaoSegundos = exercise?.duracaoSegundos ?: 30
             val repeticaoSugerida = exercise?.repeticaoSugerida ?: "10 a 12 repetições"
 
-            // Sync global currentSelectedCategory to the exercise's category
             if (exercise != null) {
                 AppState.currentSelectedCategory = exercise.category
             }
@@ -166,7 +164,10 @@ fun FisioNavGraph(
                 repeticaoSugerida = repeticaoSugerida,
                 userName = user?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
                 userProfession = user?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+                isAdmin = user?.isAdmin == true,
                 isDarkTheme = isDarkTheme,
+                initialIsSaved = exercise?.isSaved == true,
+                initialIsCompleted = exercise?.isCompletedToday == true,
                 onToggleTheme = onToggleTheme,
                 onNavigateToHome = {
                     navController.navigate("userArea") {
@@ -180,11 +181,7 @@ fun FisioNavGraph(
                 },
                 onNavigateToMyList = { navController.navigate("myList") },
                 onNavigateToEditAccount = { navController.navigate("editAccount") },
-                onSwitchUser = {
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                }
+                onSwitchUser = handleLogout
             )
         }
         composable("ergonomics") {
@@ -192,6 +189,7 @@ fun FisioNavGraph(
             ErgonomicsListScreen(
                 userName = user?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
                 userProfession = user?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+                isAdmin = user?.isAdmin == true,
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateToHome = {
@@ -208,15 +206,9 @@ fun FisioNavGraph(
                 },
                 onNavigateToMyList = { navController.navigate("myList") },
                 onNavigateToEditAccount = { navController.navigate("editAccount") },
-                onSwitchUser = {
-                    sessionManager.clearSession()
-                    AppState.currentUser = null
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                },
-                onCreateTip = { title, content ->
-                    ergonomicsRepository.createTip(title, content)
+                onSwitchUser = handleLogout,
+                onCreateTip = { title, content, category ->
+                    ergonomicsRepository.createTip(title, content, category)
                 }
             )
         }
@@ -226,17 +218,23 @@ fun FisioNavGraph(
         ) { backStackEntry ->
             val tipId = backStackEntry.arguments?.getString("tipId") ?: "tip_1"
             val tip = AppState.getErgonomicsTipById(tipId)
+            val categoryName = tip?.category ?: "Ergonomia"
             val tipTitle = tip?.title ?: "Dica de Ergonomia"
-            val imageResId = tip?.imageResId ?: R.drawable.ergonomics_banner
+            val imageUrl = tip?.imageUrl
+            val imageResId = tip?.imageResId ?: R.drawable.ergonomia_escritorio
             val content = tip?.content ?: "Conteúdo detalhado da dica de ergonomia..."
             val user = AppState.currentUser ?: sessionManager.getCurrentUser()
 
             ErgonomicsDetailScreen(
+                tipId = tipId,
+                categoryName = categoryName,
                 tipTitle = tipTitle,
                 imageResId = imageResId,
+                imageUrl = imageUrl,
                 content = content,
                 userName = user?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
                 userProfession = user?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+                isAdmin = user?.isAdmin == true,
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateToHome = {
@@ -251,13 +249,7 @@ fun FisioNavGraph(
                 },
                 onNavigateToMyList = { navController.navigate("myList") },
                 onNavigateToEditAccount = { navController.navigate("editAccount") },
-                onSwitchUser = {
-                    sessionManager.clearSession()
-                    AppState.currentUser = null
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                }
+                onSwitchUser = handleLogout
             )
         }
         composable("myList") {
@@ -268,13 +260,30 @@ fun FisioNavGraph(
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToPlaylistDetail = { playlistId ->
+                    navController.navigate("playlistDetail/$playlistId")
+                },
                 onNavigateToDetail = { exerciseId -> navController.navigate("exerciseDetail/$exerciseId") },
                 onNavigateToEditAccount = { navController.navigate("editAccount") },
-                onSwitchUser = {
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
-                    }
-                }
+                onSwitchUser = handleLogout
+            )
+        }
+        composable(
+            route = "playlistDetail/{playlistId}",
+            arguments = listOf(navArgument("playlistId") { type = NavType.IntType })
+        ) { backStackEntry ->
+            val playlistId = backStackEntry.arguments?.getInt("playlistId") ?: 0
+            val user = AppState.currentUser ?: sessionManager.getCurrentUser()
+            PlaylistDetailScreen(
+                playlistId = playlistId,
+                userName = user?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
+                userProfession = user?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme,
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToDetail = { exerciseId -> navController.navigate("exerciseDetail/$exerciseId") },
+                onNavigateToEditAccount = { navController.navigate("editAccount") },
+                onSwitchUser = handleLogout
             )
         }
         composable("editAccount") {

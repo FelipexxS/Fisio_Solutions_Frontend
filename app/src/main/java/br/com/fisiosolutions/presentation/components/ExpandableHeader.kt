@@ -52,6 +52,7 @@ import br.com.fisiosolutions.presentation.theme.FisioSolutionsTheme
 fun ExpandableHeader(
     userName: String = AppState.currentUser?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
     userProfession: String = AppState.currentUser?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+    isAdmin: Boolean = AppState.currentUser?.isAdmin == true,
     isDarkTheme: Boolean = false,
     initialExpanded: Boolean = false,
     onToggleTheme: () -> Unit = {},
@@ -62,8 +63,14 @@ fun ExpandableHeader(
 ) {
     var isExpanded by remember { mutableStateOf(initialExpanded) }
 
+    val displaySubtitle = if (isAdmin) {
+        if (userProfession.equals("Administrador", ignoreCase = true)) "Administrador" else "$userProfession • Admin"
+    } else {
+        userProfession
+    }
+
     val actionText = if (isExpanded) "Toque duas vezes para recolher o menu." else "Toque duas vezes para abrir o menu de opções."
-    val fullProfileDescription = "Perfil de $userName, $userProfession. $actionText"
+    val fullProfileDescription = "Perfil de $userName, $displaySubtitle. $actionText"
 
     Card(
         modifier = modifier
@@ -78,7 +85,6 @@ fun ExpandableHeader(
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Header Top Row (Avatar, Name, Profession, Chevron Arrow)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -90,7 +96,6 @@ fun ExpandableHeader(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // User Avatar Icon (contentDescription = null para evitar leituras duplicadas)
                 Image(
                     painter = painterResource(id = R.drawable.ic_avatar),
                     contentDescription = null,
@@ -100,7 +105,6 @@ fun ExpandableHeader(
 
                 Spacer(modifier = Modifier.width(12.dp))
 
-                // Name and Profession Column
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
@@ -111,15 +115,16 @@ fun ExpandableHeader(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = userProfession,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
+                        text = displaySubtitle,
+                        color = if (isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = if (isAdmin) FontWeight.Bold else FontWeight.Normal
+                        )
                     )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // Expand/Collapse Chevron Icon (contentDescription = null pois o estado já é anunciado no Row)
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
@@ -128,7 +133,6 @@ fun ExpandableHeader(
                 )
             }
 
-            // Expanded Menu Content
             AnimatedVisibility(
                 visible = isExpanded,
                 enter = expandVertically() + fadeIn(),
@@ -141,24 +145,24 @@ fun ExpandableHeader(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
 
-                    // 1. Minha Lista
-                    HeaderMenuItem(
-                        drawableResId = R.drawable.ic_list_menu,
-                        text = "Minha Lista",
-                        textColor = MaterialTheme.colorScheme.onSurface,
-                        iconTint = MaterialTheme.colorScheme.onSurface,
-                        onClick = {
-                            isExpanded = false
-                            onNavigateToMyList()
-                        }
-                    )
+                    if (!isAdmin) {
+                        HeaderMenuItem(
+                            drawableResId = R.drawable.ic_list_menu,
+                            text = "Minhas Playlists",
+                            textColor = MaterialTheme.colorScheme.onSurface,
+                            iconTint = MaterialTheme.colorScheme.onSurface,
+                            onClick = {
+                                isExpanded = false
+                                onNavigateToMyList()
+                            }
+                        )
 
-                    HorizontalDivider(
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                    }
 
-                    // 2. Editar Conta
                     HeaderMenuItem(
                         drawableResId = R.drawable.ic_edit_account,
                         text = "Editar Conta",
@@ -175,7 +179,6 @@ fun ExpandableHeader(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
 
-                    // 3. Troca de Tema (Modo Escuro / Modo Claro)
                     HeaderMenuItem(
                         drawableResId = if (isDarkTheme) R.drawable.ic_sun else R.drawable.ic_moon,
                         text = if (isDarkTheme) "Modo Claro" else "Modo Escuro",
@@ -191,7 +194,6 @@ fun ExpandableHeader(
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
 
-                    // 4. Trocar Usuário (Logout)
                     HeaderMenuItem(
                         drawableResId = R.drawable.ic_logout,
                         text = "Trocar Usuário",

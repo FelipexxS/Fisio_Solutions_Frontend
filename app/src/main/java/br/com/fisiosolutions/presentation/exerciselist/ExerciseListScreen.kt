@@ -1,5 +1,6 @@
 package br.com.fisiosolutions.presentation.exerciselist
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,16 +22,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -62,9 +68,11 @@ import androidx.compose.ui.unit.sp
 import br.com.fisiosolutions.data.AppState
 import br.com.fisiosolutions.data.repository.ExerciseRepository
 import br.com.fisiosolutions.domain.model.Exercise
+import br.com.fisiosolutions.presentation.components.ExerciseFormDialog
 import br.com.fisiosolutions.presentation.components.ExpandableHeader
 import br.com.fisiosolutions.presentation.components.FisioHomeButton
 import br.com.fisiosolutions.presentation.components.FisioSelectInput
+import br.com.fisiosolutions.presentation.components.SelectPlaylistDialog
 import br.com.fisiosolutions.presentation.theme.AccentGreen
 import br.com.fisiosolutions.presentation.theme.FisioSolutionsTheme
 import kotlinx.coroutines.launch
@@ -74,6 +82,7 @@ fun ExerciseListScreen(
     modifier: Modifier = Modifier,
     userName: String = AppState.currentUser?.fullName?.ifBlank { "Usuário Cadastrado" } ?: "Usuário Cadastrado",
     userProfession: String = AppState.currentUser?.profession?.ifBlank { "Paciente" } ?: "Paciente",
+    isAdmin: Boolean = AppState.currentUser?.isAdmin == true,
     isDarkTheme: Boolean = false,
     onToggleTheme: () -> Unit = {},
     onNavigateToHome: () -> Unit = {},
@@ -89,7 +98,7 @@ fun ExerciseListScreen(
         ExerciseRepository.getInstance(context)
     }
 
-    var selectedTab by remember { mutableStateOf(0) } // 0 = Lista de Exercícios, 1 = Dicas de Ergonomia
+    var selectedTab by remember { mutableStateOf(0) }
     val categories = AppState.categories
     val selectedCategory = AppState.currentSelectedCategory
 
@@ -101,6 +110,14 @@ fun ExerciseListScreen(
     var activeComplaintQuery by remember { mutableStateOf<String?>(null) }
     var recommendedNumericIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var recommendationReasons by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+
+    // Estado do Modal de Seleção / Criação de Playlist (Cliente)
+    var exerciseForPlaylistPicker by remember { mutableStateOf<Exercise?>(null) }
+
+    // Estados de CRUD Administrativo de Exercícios (Admin)
+    var showCreateExerciseDialog by remember { mutableStateOf(false) }
+    var exerciseToEdit by remember { mutableStateOf<Exercise?>(null) }
+    var exerciseToDelete by remember { mutableStateOf<Exercise?>(null) }
 
     val filteredExercises = if (activeComplaintQuery != null && recommendedNumericIds.isNotEmpty()) {
         recommendedNumericIds.mapNotNull { numId ->
@@ -121,10 +138,10 @@ fun ExerciseListScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Expandable Header Component
             ExpandableHeader(
                 userName = userName,
                 userProfession = userProfession,
+                isAdmin = isAdmin,
                 isDarkTheme = isDarkTheme,
                 onToggleTheme = onToggleTheme,
                 onNavigateToMyList = onNavigateToMyList,
@@ -134,7 +151,7 @@ fun ExerciseListScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Top Controls Header: Back Button & Tabs
+            // Top Controls Header: Home Button & Tabs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -145,13 +162,11 @@ fun ExerciseListScreen(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                // Accessible Tab Controls Row
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Tab 1: Lista de Exercícios
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -180,7 +195,6 @@ fun ExerciseListScreen(
                         }
                     }
 
-                    // Tab 2: Dicas de Ergonomia
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -216,7 +230,6 @@ fun ExerciseListScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Body Category Selector + "Descreva sua dor" Semantic Search Button
             val selectorDisplayValue = if (activeComplaintQuery != null) {
                 "Recomendação baseada em IA"
             } else {
@@ -234,7 +247,6 @@ fun ExerciseListScreen(
                     selectedOption = selectorDisplayValue,
                     onOptionSelected = {
                         AppState.currentSelectedCategory = it
-                        // Ao trocar a região manualmente, limpa o filtro de busca semântica
                         activeComplaintQuery = null
                         recommendedNumericIds = emptyList()
                         recommendationReasons = emptyMap()
@@ -242,34 +254,35 @@ fun ExerciseListScreen(
                     modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.width(14.dp))
+                if (!isAdmin) {
+                    Spacer(modifier = Modifier.width(14.dp))
 
-                Button(
-                    onClick = {
-                        dialogErrorMessage = null
-                        showPainDialog = true
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 42.dp)
-                        .shadow(2.dp, shape = RoundedCornerShape(10.dp))
-                        .semantics {
-                            contentDescription = "Descreva sua dor. Abre janela para busca inteligente de exercícios por sintomas."
-                        }
-                ) {
-                    Text(
-                        text = "Descreva sua dor",
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
-                    )
+                    Button(
+                        onClick = {
+                            dialogErrorMessage = null
+                            showPainDialog = true
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        modifier = Modifier
+                            .heightIn(min = 42.dp)
+                            .shadow(2.dp, shape = RoundedCornerShape(10.dp))
+                            .semantics {
+                                contentDescription = "Descreva sua dor. Abre janela para busca inteligente de exercícios por sintomas."
+                            }
+                    ) {
+                        Text(
+                            text = "Descreva sua dor",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+                        )
+                    }
                 }
             }
 
-            // Indicador de busca semântica ativa com opção de limpar filtro
             if (activeComplaintQuery != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -330,23 +343,30 @@ fun ExerciseListScreen(
                     )
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isAdmin) {
                     Text(
-                        text = "Exercícios Salvos: ",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "$totalSavedCategoryExercises",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        text = "Modo Admin (CRUD)",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.primary
                     )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Salvos em Playlists: ",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = "$totalSavedCategoryExercises",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Section Divider Line
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 thickness = 1.dp
@@ -363,27 +383,167 @@ fun ExerciseListScreen(
                 contentPadding = PaddingValues(
                     start = 24.dp,
                     end = 24.dp,
-                    bottom = 28.dp
+                    bottom = if (isAdmin) 88.dp else 28.dp
                 )
             ) {
                 items(
                     items = filteredExercises,
                     key = { it.id }
                 ) { exercise ->
+                    val savedPlaylistsCount = AppState.getPlaylistsContainingExercise(exercise.numericId).size
                     ExerciseListItem(
                         exercise = exercise,
+                        isAdmin = isAdmin,
+                        savedPlaylistsCount = savedPlaylistsCount,
                         recommendationReason = recommendationReasons[exercise.numericId],
                         onItemClick = { onNavigateToDetail(exercise.id) },
-                        onToggleSave = {
-                            if (exercise.isSaved) {
-                                exerciseRepository.removeExerciseFromUserList(exercise.id)
-                            } else {
-                                exerciseRepository.addExerciseToUserList(exercise.id)
-                            }
+                        onOpenPlaylistPicker = {
+                            exerciseForPlaylistPicker = exercise
+                        },
+                        onAdminEdit = {
+                            exerciseToEdit = exercise
+                        },
+                        onAdminDelete = {
+                            exerciseToDelete = exercise
                         }
                     )
                 }
             }
+        }
+
+        // Botão Flutuante exclusivo para Admin cadastrar novo exercício
+        if (isAdmin) {
+            FloatingActionButton(
+                onClick = { showCreateExerciseDialog = true },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(24.dp)
+                    .semantics {
+                        contentDescription = "Cadastrar novo exercício no catálogo. Botão."
+                    }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null
+                )
+            }
+        }
+
+        // Modal de Escolha ou Criação de Playlist ao Salvar Exercício (Cliente)
+        val targetExerciseForPicker = exerciseForPlaylistPicker
+        if (targetExerciseForPicker != null && !isAdmin) {
+            SelectPlaylistDialog(
+                exercise = targetExerciseForPicker,
+                playlists = AppState.userPlaylists,
+                onDismiss = { exerciseForPlaylistPicker = null },
+                onSelectPlaylist = { playlistId ->
+                    exerciseRepository.addExerciseToPlaylist(playlistId, targetExerciseForPicker.id)
+                    exerciseForPlaylistPicker = null
+                },
+                onRemoveFromPlaylist = { playlistId ->
+                    exerciseRepository.removeExerciseFromPlaylist(playlistId, targetExerciseForPicker.id)
+                },
+                onCreatePlaylistAndSave = { playlistName ->
+                    exerciseRepository.createPlaylist(
+                        name = playlistName,
+                        initialExerciseId = targetExerciseForPicker.id
+                    ) {
+                        exerciseForPlaylistPicker = null
+                    }
+                }
+            )
+        }
+
+        // Modal Admin: Criar Exercício
+        if (showCreateExerciseDialog && isAdmin) {
+            ExerciseFormDialog(
+                initialExercise = null,
+                defaultCategory = selectedCategory,
+                onDismiss = { showCreateExerciseDialog = false },
+                onConfirm = { title, category, objetivo, instructions, videoUrl, repeticao, duracao ->
+                    exerciseRepository.createExercise(
+                        title = title,
+                        category = category,
+                        objetivo = objetivo,
+                        instructions = instructions,
+                        videoUrl = videoUrl,
+                        repeticaoSugerida = repeticao,
+                        duracaoSegundos = duracao
+                    ) {
+                        AppState.currentSelectedCategory = category
+                        showCreateExerciseDialog = false
+                    }
+                }
+            )
+        }
+
+        // Modal Admin: Editar Exercício
+        val targetEdit = exerciseToEdit
+        if (targetEdit != null && isAdmin) {
+            ExerciseFormDialog(
+                initialExercise = targetEdit,
+                defaultCategory = targetEdit.category,
+                onDismiss = { exerciseToEdit = null },
+                onConfirm = { title, category, objetivo, instructions, videoUrl, repeticao, duracao ->
+                    exerciseRepository.updateExercise(
+                        numericId = targetEdit.numericId,
+                        title = title,
+                        category = category,
+                        objetivo = objetivo,
+                        instructions = instructions,
+                        videoUrl = videoUrl,
+                        repeticaoSugerida = repeticao,
+                        duracaoSegundos = duracao
+                    ) {
+                        exerciseToEdit = null
+                    }
+                }
+            )
+        }
+
+        // Modal Admin: Confirmar Exclusão de Exercício
+        val targetDelete = exerciseToDelete
+        if (targetDelete != null && isAdmin) {
+            AlertDialog(
+                onDismissRequest = { exerciseToDelete = null },
+                title = {
+                    Text(
+                        text = "Excluir Exercício",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Text("Deseja realmente excluir o exercício \"${targetDelete.title}\" do catálogo?")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            exerciseRepository.deleteExercise(targetDelete.numericId) {
+                                exerciseToDelete = null
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFE53935),
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Excluir", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    OutlinedButton(
+                        onClick = { exerciseToDelete = null },
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text("Cancelar")
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(16.dp)
+            )
         }
 
         // Pop-up (AlertDialog) para Pesquisa Semântica por IA ("Descreva sua dor")
@@ -542,9 +702,13 @@ fun ExerciseListScreen(
 @Composable
 private fun ExerciseListItem(
     exercise: Exercise,
+    isAdmin: Boolean = false,
+    savedPlaylistsCount: Int = 0,
     recommendationReason: String? = null,
     onItemClick: () -> Unit,
-    onToggleSave: () -> Unit,
+    onOpenPlaylistPicker: () -> Unit,
+    onAdminEdit: () -> Unit = {},
+    onAdminDelete: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -553,7 +717,6 @@ private fun ExerciseListItem(
             .clickable(onClick = onItemClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Exercise Title (Underlined & Bold)
         Text(
             text = exercise.title,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -578,7 +741,6 @@ private fun ExerciseListItem(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Exercise Illustration Image in Rounded Container
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -596,40 +758,108 @@ private fun ExerciseListItem(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Action Status: "Adicionar a Lista" Button OR "Salvo ✓" Indicator
-        if (exercise.isSaved) {
+        if (isAdmin) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .clickable(onClick = onToggleSave)
-                    .padding(vertical = 6.dp, horizontal = 12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
             ) {
-                Text(
-                    text = "Salvo",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.Default.CheckCircle,
-                    contentDescription = "Exercício Salvo",
-                    tint = AccentGreen,
-                    modifier = Modifier.size(20.dp)
-                )
+                OutlinedButton(
+                    onClick = onAdminEdit,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .semantics {
+                            contentDescription = "Editar exercício ${exercise.title}. Botão."
+                        }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Editar",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onAdminDelete,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE53935)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE53935)),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .semantics {
+                            contentDescription = "Excluir exercício ${exercise.title}. Botão."
+                        }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = null,
+                        tint = Color(0xFFE53935),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Excluir",
+                        color = Color(0xFFE53935),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                }
+            }
+        } else if (savedPlaylistsCount > 0 || exercise.isSaved) {
+            OutlinedButton(
+                onClick = onOpenPlaylistPicker,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, AccentGreen),
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .semantics {
+                        contentDescription = "Exercício ${exercise.title} salvo em $savedPlaylistsCount playlists. Toque para adicionar a outra playlist ou gerenciar."
+                    }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = if (savedPlaylistsCount > 1) "Salvo em $savedPlaylistsCount playlists" else "Salvo em playlist",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = AccentGreen,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         } else {
             Button(
-                onClick = onToggleSave,
+                onClick = onOpenPlaylistPicker,
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ),
-                modifier = Modifier.shadow(2.dp, shape = RoundedCornerShape(10.dp))
+                modifier = Modifier
+                    .heightIn(min = 44.dp)
+                    .shadow(2.dp, shape = RoundedCornerShape(10.dp))
+                    .semantics {
+                        contentDescription = "Escolher playlist para salvar o exercício ${exercise.title}. Botão."
+                    }
             ) {
                 Text(
-                    text = "Adicionar a Lista",
+                    text = "Salvar em Playlist",
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
                 )
             }
