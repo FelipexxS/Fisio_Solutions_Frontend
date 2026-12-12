@@ -51,12 +51,17 @@ class AuthRepository(private val context: Context) {
         email: String,
         profession: String,
         password: String,
-        confirmPassword: String
+        confirmPassword: String,
+        role: String = "cliente",
+        matricula: String? = null,
+        profilePictureUrl: String? = null
     ): AuthResult {
         val trimmedName = fullName.trim()
         val trimmedBirth = birthDate.trim()
         val trimmedEmail = email.trim()
-        val trimmedProfession = profession.trim()
+        val trimmedRole = if (role.equals("admin", ignoreCase = true)) "admin" else "cliente"
+        val trimmedProfession = if (trimmedRole == "admin" && profession.isBlank()) "Funcionário" else profession.trim()
+        val trimmedMatricula = matricula?.trim()
 
         if (trimmedName.isBlank()) {
             return AuthResult(success = false, errorMessage = "O nome completo é obrigatório.")
@@ -69,6 +74,11 @@ class AuthRepository(private val context: Context) {
         }
         if (trimmedProfession.isBlank()) {
             return AuthResult(success = false, errorMessage = "A profissão é obrigatória.")
+        }
+        if (trimmedRole == "admin") {
+            if (trimmedMatricula.isNullOrBlank() || trimmedMatricula.length != 8 || !trimmedMatricula.all { it.isDigit() }) {
+                return AuthResult(success = false, errorMessage = "A matrícula do funcionário deve conter exatamente 8 dígitos numéricos.")
+            }
         }
         if (password.length < 6) {
             return AuthResult(success = false, errorMessage = "A senha deve ter no mínimo 6 caracteres.")
@@ -84,27 +94,37 @@ class AuthRepository(private val context: Context) {
             email = trimmedEmail,
             profession = trimmedProfession,
             password = password,
-            confirmPassword = confirmPassword
+            confirmPassword = confirmPassword,
+            role = trimmedRole,
+            matricula = trimmedMatricula,
+            profilePictureUrl = profilePictureUrl
         )
 
         if (apiResult.success && apiResult.token != null && apiResult.user != null) {
+            val finalUser = if (trimmedRole == "admin") {
+                apiResult.user.copy(role = "admin")
+            } else {
+                apiResult.user
+            }
+
             dbHelper.registerUser(
                 fullName = trimmedName,
                 birthDate = trimmedBirth,
                 email = trimmedEmail,
                 profession = trimmedProfession,
                 password = password,
-                role = apiResult.user.role,
-                forcedId = apiResult.user.id
+                role = finalUser.role,
+                forcedId = finalUser.id,
+                matricula = trimmedMatricula
             )
             val expiresAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
                 .format(Date(System.currentTimeMillis() + 86400000))
-            sessionManager.saveSession(apiResult.user, apiResult.token, expiresAt)
+            sessionManager.saveSession(finalUser, apiResult.token, expiresAt)
             withContext(Dispatchers.Main) {
-                AppState.currentUser = apiResult.user
+                AppState.currentUser = finalUser
                 ExerciseRepository.getInstance(context).syncCatalogAndPlaylists()
             }
-            return apiResult
+            return apiResult.copy(user = finalUser)
         }
 
         if (apiResult.errorMessage?.contains("já está cadastrado", ignoreCase = true) == true) {
@@ -125,7 +145,7 @@ class AuthRepository(private val context: Context) {
             email = trimmedEmail,
             profession = trimmedProfession,
             password = password,
-            role = "cliente"
+            role = trimmedRole
         )
 
         return if (localUser != null) {

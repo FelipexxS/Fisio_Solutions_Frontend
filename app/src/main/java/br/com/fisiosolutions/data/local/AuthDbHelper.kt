@@ -609,7 +609,8 @@ class AuthDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, 
         profession: String,
         password: String,
         role: String = "cliente",
-        forcedId: Int? = null
+        forcedId: Int? = null,
+        matricula: String? = null
     ): UserProfile? {
         val normalizedEmail = email.trim().lowercase(Locale.ROOT)
         val saltBytes = ByteArray(16)
@@ -621,16 +622,22 @@ class AuthDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, 
 
         val db = writableDatabase
         if (userExists(normalizedEmail)) {
-            if (forcedId != null) {
-                val updateValues = ContentValues().apply {
-                    put(COL_FULL_NAME, fullName.trim())
-                    put(COL_BIRTH_DATE, birthDate.trim())
-                    put(COL_PROFESSION, profession.trim())
-                    put(COL_ROLE, normalizedRole)
-                }
-                db.update(TABLE_USERS, updateValues, "LOWER($COL_EMAIL) = ?", arrayOf(normalizedEmail))
+            val updateValues = ContentValues().apply {
+                put(COL_FULL_NAME, fullName.trim())
+                put(COL_BIRTH_DATE, birthDate.trim())
+                put(COL_PROFESSION, profession.trim())
+                put(COL_ROLE, normalizedRole)
             }
-            return null
+            db.update(TABLE_USERS, updateValues, "LOWER($COL_EMAIL) = ?", arrayOf(normalizedEmail))
+            return UserProfile(
+                id = forcedId ?: 0,
+                fullName = fullName.trim(),
+                birthDate = birthDate.trim(),
+                email = normalizedEmail,
+                profession = profession.trim(),
+                role = normalizedRole,
+                matricula = matricula
+            )
         }
 
         val values = ContentValues().apply {
@@ -655,7 +662,8 @@ class AuthDbHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, 
                 birthDate = birthDate.trim(),
                 email = normalizedEmail,
                 profession = profession.trim(),
-                role = normalizedRole
+                role = normalizedRole,
+                matricula = matricula
             )
         } else {
             null

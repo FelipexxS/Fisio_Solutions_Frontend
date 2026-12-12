@@ -26,16 +26,64 @@ class AuthApiClient(
         email: String,
         profession: String,
         password: String,
-        confirmPassword: String
+        confirmPassword: String,
+        role: String = "cliente",
+        matricula: String? = null,
+        profilePictureUrl: String? = null
     ): AuthResult = withContext(Dispatchers.IO) {
         try {
+            val normalizedRole = if (role.equals("admin", ignoreCase = true)) "admin" else "cliente"
+            val capitalizedRole = if (normalizedRole == "admin") "Admin" else "Cliente"
+            val uppercaseRole = if (normalizedRole == "admin") "ADMIN" else "CLIENTE"
+            val roleIntValue = if (normalizedRole == "admin") 1 else 0
+
             val jsonBody = JSONObject().apply {
                 put("fullName", fullName)
+                put("FullName", fullName)
                 put("birthDate", birthDate)
+                put("BirthDate", birthDate)
                 put("email", email)
+                put("Email", email)
                 put("profession", profession)
+                put("Profession", profession)
                 put("password", password)
+                put("Password", password)
                 put("confirmPassword", confirmPassword)
+                put("ConfirmPassword", confirmPassword)
+
+                // Compatibilidade com todas as variações de nomes e tipos de propriedades DTO em C# .NET
+                put("role", normalizedRole)
+                put("Role", capitalizedRole)
+                put("ROLE", uppercaseRole)
+                put("roleName", capitalizedRole)
+                put("RoleName", capitalizedRole)
+                put("userRole", capitalizedRole)
+                put("UserRole", capitalizedRole)
+                put("perfil", capitalizedRole)
+                put("Perfil", capitalizedRole)
+                put("tipoUsuario", capitalizedRole)
+                put("TipoUsuario", capitalizedRole)
+                put("roleValue", roleIntValue)
+                put("RoleValue", roleIntValue)
+                put("roleId", roleIntValue)
+                put("RoleId", roleIntValue)
+                put("isAdmin", normalizedRole == "admin")
+                put("IsAdmin", normalizedRole == "admin")
+                put("isAdminUser", normalizedRole == "admin")
+                put("IsAdminUser", normalizedRole == "admin")
+
+                if (!matricula.isNullOrBlank()) {
+                    put("matricula", matricula)
+                    put("Matricula", matricula)
+                    put("matriculaFuncionario", matricula)
+                    put("MatriculaFuncionario", matricula)
+                    put("employeeId", matricula)
+                    put("EmployeeId", matricula)
+                }
+                if (!profilePictureUrl.isNullOrBlank()) {
+                    put("profilePictureUrl", profilePictureUrl)
+                    put("ProfilePictureUrl", profilePictureUrl)
+                }
             }
 
             // Timeout ampliado no registro pois a API utiliza IA para gerar a playlist inicial da profissão
@@ -43,14 +91,30 @@ class AuthApiClient(
             if (response.code in 200..299) {
                 val json = JSONObject(response.body)
                 val token = json.optString("token")
-                val userObj = json.getJSONObject("user")
+                val userObj = json.optJSONObject("user") ?: JSONObject()
+
+                val rawParsedRole = userObj.optString("role",
+                    userObj.optString("Role",
+                        userObj.optString("roleName",
+                            userObj.optString("RoleName",
+                                userObj.optString("perfil",
+                                    userObj.optString("Perfil", normalizedRole)
+                                )
+                            )
+                        )
+                    )
+                )
+                val finalRole = if (normalizedRole == "admin") "admin" else if (rawParsedRole.isNotBlank()) rawParsedRole else "cliente"
+
                 val user = UserProfile(
-                    id = userObj.optInt("id", 0),
-                    fullName = userObj.optString("fullName", fullName),
-                    birthDate = userObj.optString("birthDate", birthDate),
-                    email = userObj.optString("email", email),
-                    profession = userObj.optString("profession", profession),
-                    role = userObj.optString("role", userObj.optString("Role", "cliente"))
+                    id = userObj.optInt("id", userObj.optInt("Id", 0)),
+                    fullName = userObj.optString("fullName", userObj.optString("FullName", fullName)),
+                    birthDate = userObj.optString("birthDate", userObj.optString("BirthDate", birthDate)),
+                    email = userObj.optString("email", userObj.optString("Email", email)),
+                    profession = userObj.optString("profession", userObj.optString("Profession", profession)),
+                    role = finalRole,
+                    matricula = userObj.optString("matricula", userObj.optString("Matricula", matricula ?: "")),
+                    profilePictureUrl = userObj.optString("profilePictureUrl", userObj.optString("ProfilePictureUrl", profilePictureUrl ?: ""))
                 )
                 AuthResult(success = true, token = token, user = user)
             } else if (response.code == 409) {

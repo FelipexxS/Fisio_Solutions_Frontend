@@ -7,6 +7,8 @@ data class UserProfile(
     val email: String,
     val profession: String,
     val role: String = "cliente",
+    val matricula: String? = null,
+    val profilePictureUrl: String? = null,
     val isGoogleUser: Boolean = false
 ) {
     val isAdmin: Boolean
